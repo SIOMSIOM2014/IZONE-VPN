@@ -205,7 +205,7 @@ private fun IzoneApp() {
                     Text(notice, Modifier.fillMaxWidth().padding(12.dp), color = Color(0xFFB8C9D9), fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("IZONE VPN • v1.1 • Secure profile manager", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
+                Text("IZONE VPN • v1.2 • Secure profile manager", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
             }
             if (showCountries) AlertDialog(
                 onDismissRequest = { showCountries = false },
