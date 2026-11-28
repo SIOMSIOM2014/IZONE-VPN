@@ -97,7 +97,7 @@ private fun IzoneApp() {
                     color = Color(0xFF9FB3C8), fontSize = 12.sp)
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(label("الرئيسية","Home","Accueil"), label("VPN","VPN","VPN"), label("Proxy","Proxy","Proxy")).forEachIndexed { index, title ->
+                    listOf(label("الرئيسية","Home","Accueil"), label("VPN","VPN","VPN"), label("Proxy","Proxy","Proxy"), label("VPN Gate","VPN Gate","VPN Gate")).forEachIndexed { index, title ->
                         FilterChip(selected = page == index, onClick = { page = index }, label = { Text(title) })
                     }
                 }
@@ -157,7 +157,7 @@ private fun IzoneApp() {
                         Text(label("هذه النسخة تجهّز استيراد الملفات وحفظها بأمان. محرك النفق والاتصال الفعلي يحتاجان إلى دمج واختبار مستقل قبل إظهار حالة متصل.","This build prepares secure profile import and storage. A compatible tunnel engine must be integrated and tested before real connection can be enabled.","Cette version prépare l’import et le stockage sécurisé. Un moteur de tunnel compatible doit être intégré et testé avant d’activer une vraie connexion."),
                             color = Color(0xFF9FB3C8), fontSize = 12.sp)
                     }
-                    else -> {
+                    2 -> {
                         Text(label("إعداد Proxyline","Proxyline settings","Paramètres Proxyline"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xCC14263A))) {
@@ -187,6 +187,17 @@ private fun IzoneApp() {
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(label("لا تدخل بيانات اشتراكك إلا في التطبيق وعلى جهازك. يلزم محرك نفق متوافق لاستخدام البروكسي على مستوى الجهاز بالكامل.","Enter provider credentials only on your own device. A compatible tunnel engine is required to route all device traffic through a proxy.","Saisissez vos identifiants uniquement sur votre appareil. Un moteur compatible est nécessaire pour acheminer tout le trafic."), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                    }
+                    else -> {
+                        VpnGateScreen(language = language) { name, config ->
+                            SecureVault.write(context, "vpn_config", config)
+                            SecureVault.write(context, "profile_name", name)
+                            SecureVault.write(context, "profile_type", "VPN Gate OpenVPN")
+                            profileName = name
+                            profileType = "VPN Gate OpenVPN"
+                            notice = "تم استيراد إعداد VPN Gate وحفظه مشفراً. يلزم دمج محرك OpenVPN واختباره قبل الاتصال."
+                            page = 1
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
