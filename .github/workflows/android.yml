@@ -25,6 +25,15 @@ jobs:
           gradle-version: "8.13"
       - name: Install Android NDK
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;30.0.16248370" >/dev/null
+      - name: Check vcpkg availability
+        run: test -d "$VCPKG_INSTALLATION_ROOT" && test -x "$VCPKG_INSTALLATION_ROOT/vcpkg"
+      - name: Cache vcpkg Android build inputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/share/vcpkg/buildtrees
+            /usr/local/share/vcpkg/downloads
+          key: vcpkg-softether-android-arm64-${{ hashFiles('third_party/SoftEtherVPN/vcpkg.json') }}
       - name: Install host build dependencies
         run: |
           sudo apt-get -qq update
