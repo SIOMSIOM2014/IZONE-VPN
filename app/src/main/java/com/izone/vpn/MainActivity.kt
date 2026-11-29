@@ -265,7 +265,7 @@ private fun IzoneApp() {
                                 }
                                 Spacer(Modifier.height(12.dp))
                                 Text(if (connected) label("تم تشغيل النفق","TUNNEL STARTED","TUNNEL DÉMARRÉ") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                                Text(if (connected) label("تم تشغيل النفق؛ تحقق من مصافحة الخادم","Tunnel started; waiting for server handshake","Tunnel démarré ; attente de la réponse du serveur") else label("اضغط START لبدء اتصال WireGuard المحفوظ","Press START to launch the saved WireGuard profile","Appuyez sur START pour lancer le profil WireGuard"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Text(if (connected) label("تم تأكيد جلسة VPN","VPN session is established","Session VPN établie") else label("اضغط START لتشغيل ملف WireGuard أو SoftEther المحفوظ","Press START to launch the saved WireGuard or SoftEther profile","Appuyez sur START pour lancer le profil WireGuard ou SoftEther"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -316,7 +316,7 @@ private fun IzoneApp() {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(label("ملاحظة","Important","Important"), color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                        Text(label("يدعم هذا الإصدار تشغيل ملفات WireGuard بعد منح إذن VPN. نجاح تشغيل النفق لا يثبت وحده أن الخادم يرد أو أن الإنترنت يمر عبره؛ تظهر الأخطاء في رسالة الحالة.","This build can start WireGuard profiles after Android VPN permission. A started tunnel alone does not prove the server responds or internet traffic passes; errors are shown in the status message.","Cette version démarre les profils WireGuard après autorisation VPN. Le démarrage seul ne prouve pas que le serveur répond ni que le trafic Internet passe ; les erreurs apparaissent dans le statut."),
+                        Text(label("يدعم هذا الإصدار تشغيل ملفات WireGuard وSoftEther CFG. ملفات OpenVPN تُحفظ فقط ولا يمكن تشغيلها بعد. بدء النفق وحده لا يثبت مرور الإنترنت عبر الخادم؛ راقب حالة الاتصال.","This build can run WireGuard and SoftEther CFG profiles. OpenVPN files are stored only and cannot be started yet. Starting a tunnel alone does not prove internet traffic passes; check the connection status.","Cette version peut lancer des profils WireGuard et SoftEther CFG. Les profils OpenVPN sont seulement enregistrés. Le démarrage seul ne prouve pas que le trafic Internet passe ; vérifiez le statut."),
                             color = Color(0xFF9FB3C8), fontSize = 12.sp)
                     }
                     2 -> {
