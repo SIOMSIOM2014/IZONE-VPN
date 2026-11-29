@@ -48,9 +48,8 @@ jobs:
             third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets/hamcore.se2 \
             third_party/SoftEtherVPN/src/bin/hamcore
       - name: Build IZONE debug APK with SoftEther and WireGuard
-        env:
-          ANDROID_NDK_HOME: ${ANDROID_HOME}/ndk/30.0.16248370
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
           gradle --no-daemon assembleDebug --console=plain \
             -Pvcpkg.root="$VCPKG_INSTALLATION_ROOT" \
             -Pvcpkg.triplet=arm64-android
