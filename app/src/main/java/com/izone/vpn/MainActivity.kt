@@ -1,7 +1,11 @@
 package com.izone.vpn
 
+import android.app.Activity
+import android.net.VpnService
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.DisposableEffect
+import java.util.concurrent.Executors
 
 private data class Country(val flag: String, val en: String, val ar: String, val fr: String)
 private val countries = listOf(
@@ -56,6 +62,81 @@ private fun IzoneApp() {
     var notice by remember { mutableStateOf("لا يوجد اتصال نشط. أضف إعداداتك للبدء.") }
     var showCountries by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
+    var connected by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val tunnelController = remember(context) { WireGuardController(context.applicationContext) }
+    DisposableEffect(executor) {
+        onDispose { executor.shutdown() }
+    }
+
+    fun performStart() {
+        val savedConfig = SecureVault.read(context, "vpn_config")
+        if (profileType != "WireGuard" || savedConfig.isNullOrBlank()) {
+            notice = "لا يوجد ملف WireGuard محفوظ. استورد ملف .conf أولاً من صفحة VPN."
+            page = 1
+            return
+        }
+        if (connecting || connected) return
+        connecting = true
+        notice = "جارٍ التحقق من إعداد WireGuard والاتصال بالخادم..."
+        executor.execute {
+            try {
+                tunnelController.start(savedConfig)
+                mainHandler.post {
+                    connecting = false
+                    connected = true
+                    notice = "بدأ نفق WireGuard محلياً. جارٍ انتظار مصافحة الخادم؛ لم يتم تأكيد وصول الإنترنت بعد."
+                }
+            } catch (e: Exception) {
+                val safeMessage = e.message?.take(180) ?: "تعذر بدء نفق WireGuard."
+                mainHandler.post {
+                    connecting = false
+                    connected = false
+                    notice = "فشل الاتصال: $safeMessage"
+                }
+            }
+        }
+    }
+
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) performStart()
+        else notice = "لم يتم منح إذن VPN من أندرويد."
+    }
+
+    fun requestStart() {
+        val savedConfig = SecureVault.read(context, "vpn_config")
+        if (profileType != "WireGuard" || savedConfig.isNullOrBlank()) {
+            notice = "استورد ملف WireGuard (.conf) أولاً؛ لا يمكن تشغيل ملف OpenVPN بمحرك WireGuard."
+            page = 1
+            return
+        }
+        val permissionIntent = VpnService.prepare(context)
+        if (permissionIntent != null) vpnPermissionLauncher.launch(permissionIntent) else performStart()
+    }
+
+    fun stopTunnel() {
+        if (!connected && !connecting) return
+        connecting = true
+        notice = "جارٍ إيقاف نفق VPN..."
+        executor.execute {
+            try {
+                tunnelController.stop()
+                mainHandler.post {
+                    connected = false
+                    connecting = false
+                    notice = "تم إيقاف نفق VPN."
+                }
+            } catch (e: Exception) {
+                val safeMessage = e.message?.take(180) ?: "تعذر إيقاف النفق."
+                mainHandler.post {
+                    connecting = false
+                    notice = "تعذر الإيقاف: $safeMessage"
+                }
+            }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -111,8 +192,8 @@ private fun IzoneApp() {
                                     Text("◉", color = Color(0xFF22D3A6), fontSize = 58.sp)
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text(label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                                Text(label("لم يتم تشغيل نفق VPN بعد","No VPN tunnel is active","Aucun tunnel VPN actif"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Text(if (connected) label("النفق يعمل","TUNNEL ACTIVE","TUNNEL ACTIF") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
+                                Text(if (connected) label("تم تشغيل النفق؛ تحقق من مصافحة الخادم","Tunnel started; waiting for server handshake","Tunnel démarré ; attente de la réponse du serveur") else label("اضغط START لبدء اتصال WireGuard المحفوظ","Press START to launch the saved WireGuard profile","Appuyez sur START pour lancer le profil WireGuard"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -127,8 +208,12 @@ private fun IzoneApp() {
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { page = 1 }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22D3A6))) {
-                            Text(label("إعداد اتصال VPN","SET UP VPN","CONFIGURER VPN"), color = Color(0xFF041A1A), fontWeight = FontWeight.Black)
+                        Button(onClick = { if (connected) stopTunnel() else requestStart() }, Modifier.fillMaxWidth().height(56.dp), enabled = !connecting, colors = ButtonDefaults.buttonColors(containerColor = if (connected) Color(0xFFB45309) else Color(0xFF22D3A6))) {
+                            Text(if (connecting) label("يرجى الانتظار...","PLEASE WAIT...","VEUILLEZ PATIENTER...") else if (connected) label("إيقاف الاتصال","STOP VPN","ARRÊTER VPN") else "START VPN", color = Color(0xFF041A1A), fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { page = 1 }, Modifier.fillMaxWidth().height(48.dp)) {
+                            Text(label("إعداد / استيراد ملف VPN","SET UP / IMPORT VPN PROFILE","CONFIGURER / IMPORTER UN PROFIL"))
                         }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = { page = 2 }, Modifier.fillMaxWidth().height(50.dp)) {
@@ -151,11 +236,15 @@ private fun IzoneApp() {
                                     Text("$profileType • $profileName", color = Color(0xFF22D3A6), fontWeight = FontWeight.SemiBold)
                                     Text(label("محفوظ بتشفير محلي","Stored with local encryption","Enregistré avec chiffrement local"), color = Color(0xFF9FB3C8), fontSize = 11.sp)
                                 }
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { if (connected) stopTunnel() else requestStart() }, Modifier.fillMaxWidth(), enabled = !connecting) {
+                                    Text(if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else if (connected) label("إيقاف VPN","STOP VPN","ARRÊTER VPN") else "START")
+                                }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(label("ملاحظة","Important","Important"), color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                        Text(label("هذه النسخة تجهّز استيراد الملفات وحفظها بأمان. محرك النفق والاتصال الفعلي يحتاجان إلى دمج واختبار مستقل قبل إظهار حالة متصل.","This build prepares secure profile import and storage. A compatible tunnel engine must be integrated and tested before real connection can be enabled.","Cette version prépare l’import et le stockage sécurisé. Un moteur de tunnel compatible doit être intégré et testé avant d’activer une vraie connexion."),
+                        Text(label("يدعم هذا الإصدار تشغيل ملفات WireGuard بعد منح إذن VPN. نجاح تشغيل النفق لا يثبت وحده أن الخادم يرد أو أن الإنترنت يمر عبره؛ تظهر الأخطاء في رسالة الحالة.","This build can start WireGuard profiles after Android VPN permission. A started tunnel alone does not prove the server responds or internet traffic passes; errors are shown in the status message.","Cette version démarre les profils WireGuard après autorisation VPN. Le démarrage seul ne prouve pas que le serveur répond ni que le trafic Internet passe ; les erreurs apparaissent dans le statut."),
                             color = Color(0xFF9FB3C8), fontSize = 12.sp)
                     }
                     2 -> {
