@@ -35,7 +35,6 @@ jobs:
           cmake --build build-host --target hamcorebuilder
           mkdir -p third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets
           test -x build-host/src/hamcorebuilder/hamcorebuilder
-          third_party/SoftEtherVPN/build-host/src/hamcorebuilder/hamcorebuilder --version >/dev/null 2>&1 || true
           build-host/src/hamcorebuilder/hamcorebuilder \
             third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets/hamcore.se2 \
             third_party/SoftEtherVPN/src/bin/hamcore
