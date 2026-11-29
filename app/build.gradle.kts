@@ -54,13 +54,13 @@ android {
     sourceSets.getByName("main") {
         java.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/java")
         java.exclude(
-            "**/AppViewModel.kt",
-            "**/Dialogs.kt",
-            "**/MainActivity.kt",
-            "**/SeTileService.kt",
-            "**/Settings.kt",
-            "**/VpnWidgetProvider.kt",
-            "**/VpnNotifier.kt"
+            "org/softether/android/AppViewModel.kt",
+            "org/softether/android/Dialogs.kt",
+            "org/softether/android/MainActivity.kt",
+            "org/softether/android/SeTileService.kt",
+            "org/softether/android/Settings.kt",
+            "org/softether/android/VpnWidgetProvider.kt",
+            "org/softether/android/VpnNotifier.kt"
         )
         assets.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets")
     }
