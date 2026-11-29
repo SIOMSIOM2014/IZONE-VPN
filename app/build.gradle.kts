@@ -52,22 +52,7 @@ android {
     }
 
     sourceSets.getByName("main") {
-        java.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/java")
-        java.exclude(
-            "org/softether/android/AppViewModel.kt",
-            "org/softether/android/Dialogs.kt",
-            "org/softether/android/MainActivity.kt",
-            "org/softether/android/SeTileService.kt",
-            "org/softether/android/Settings.kt",
-            "org/softether/android/VpnWidgetProvider.kt",
-            "org/softether/android/VpnNotifier.kt",
-            "**/VpnWidgetProvider.kt",
-            "**/SeTileService.kt",
-            "**/Settings.kt",
-            "**/Dialogs.kt",
-            "**/AppViewModel.kt"
-        )
-        assets.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets")
+       assets.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets")
     }
 
     buildFeatures { compose = true }
@@ -86,15 +71,6 @@ android {
 }
 
 
-kotlin.sourceSets.getByName("main").kotlin.exclude(
-    "**/AppViewModel.kt",
-    "**/Dialogs.kt",
-    "**/MainActivity.kt",
-    "**/SeTileService.kt",
-    "**/Settings.kt",
-    "**/VpnWidgetProvider.kt",
-    "**/VpnNotifier.kt"
-)
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
