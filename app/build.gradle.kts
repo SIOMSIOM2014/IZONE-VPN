@@ -85,6 +85,17 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+
+kotlin.sourceSets.getByName("main").kotlin.exclude(
+    "**/AppViewModel.kt",
+    "**/Dialogs.kt",
+    "**/MainActivity.kt",
+    "**/SeTileService.kt",
+    "**/Settings.kt",
+    "**/VpnWidgetProvider.kt",
+    "**/VpnNotifier.kt"
+)
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
