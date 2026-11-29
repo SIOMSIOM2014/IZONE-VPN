@@ -1,6 +1,7 @@
 package com.izone.vpn
 
 import android.app.Activity
+import android.content.Intent
 import android.net.VpnService
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -73,8 +75,23 @@ private fun IzoneApp() {
 
     fun performStart() {
         val savedConfig = SecureVault.read(context, "vpn_config")
+        if (profileType == "SoftEther" && !savedConfig.isNullOrBlank()) {
+            if (connecting || connected) return
+            connecting = true
+            notice = "جارٍ تشغيل محرك SoftEther والتحقق من إعداد الخادم..."
+            try {
+                val intent = Intent(context, org.softether.android.VpnEngine::class.java)
+                    .setAction(org.softether.android.VpnEngine.ACTION_CONNECT)
+                    .putExtra(org.softether.android.VpnEngine.EXTRA_CFG, savedConfig)
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                connecting = false
+                notice = "تعذر تشغيل محرك SoftEther: ${e.message?.take(140) ?: "خطأ غير معروف"}"
+            }
+            return
+        }
         if (profileType != "WireGuard" || savedConfig.isNullOrBlank()) {
-            notice = "لا يوجد ملف WireGuard محفوظ. استورد ملف .conf أولاً من صفحة VPN."
+            notice = "استورد ملف WireGuard (.conf) أو SoftEther CFG أولاً من صفحة VPN."
             page = 1
             return
         }
@@ -107,8 +124,8 @@ private fun IzoneApp() {
 
     fun requestStart() {
         val savedConfig = SecureVault.read(context, "vpn_config")
-        if (profileType != "WireGuard" || savedConfig.isNullOrBlank()) {
-            notice = "استورد ملف WireGuard (.conf) أولاً؛ لا يمكن تشغيل ملف OpenVPN بمحرك WireGuard."
+        if (profileType !in listOf("WireGuard", "SoftEther") || savedConfig.isNullOrBlank()) {
+            notice = "استورد ملف WireGuard أو SoftEther أولاً. ملفات OpenVPN غير مدعومة بمحرك تشغيل حالياً."
             page = 1
             return
         }
@@ -118,6 +135,19 @@ private fun IzoneApp() {
 
     fun stopTunnel() {
         if (!connected && !connecting) return
+        if (profileType == "SoftEther") {
+            connecting = true
+            notice = "جارٍ إرسال طلب إيقاف نفق SoftEther..."
+            try {
+                context.startService(
+                    Intent(context, org.softether.android.VpnEngine::class.java)
+                        .setAction(org.softether.android.VpnEngine.ACTION_STOP)
+                )
+            } catch (e: Exception) {
+                notice = "تعذر إيقاف SoftEther: ${e.message?.take(120) ?: "خطأ غير معروف"}"
+            }
+            return
+        }
         connecting = true
         notice = "جارٍ إيقاف نفق VPN..."
         executor.execute {
@@ -144,20 +174,62 @@ private fun IzoneApp() {
                 val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "VPN profile"
                 val isWg = text.contains("[Interface]") && text.contains("[Peer]")
-                val isOvpn = text.contains("client") || text.contains("remote ")
-                if (text.isBlank() || (!isWg && !isOvpn)) {
-                    notice = "الملف غير معروف. اختر ملف WireGuard أو OpenVPN صالحاً."
+                val isSoftEther = text.contains("declare root", ignoreCase = true) &&
+                    text.contains("AccountDatabase/Account0", ignoreCase = true)
+                val isOvpn = text.contains("client", ignoreCase = true) || text.contains("remote ", ignoreCase = true)
+                if (text.isBlank() || (!isWg && !isSoftEther && !isOvpn)) {
+                    notice = "الملف غير معروف. اختر WireGuard أو SoftEther CFG أو OpenVPN."
                 } else {
+                    val type = when { isWg -> "WireGuard"; isSoftEther -> "SoftEther"; else -> "OpenVPN" }
                     SecureVault.write(context, "vpn_config", text)
                     SecureVault.write(context, "profile_name", name)
-                    SecureVault.write(context, "profile_type", if (isWg) "WireGuard" else "OpenVPN")
+                    SecureVault.write(context, "profile_type", type)
                     profileName = name
-                    profileType = if (isWg) "WireGuard" else "OpenVPN"
+                    profileType = type
                     notice = "تم استيراد الملف وحفظه مشفراً على الجهاز. لم يتم الاتصال بعد."
                 }
             } catch (_: Exception) {
                 notice = "تعذر قراءة الملف. تحقق من صلاحية الملف وحاول مجدداً."
             }
+        }
+    }
+
+    DisposableEffect(profileType) {
+        if (profileType == "SoftEther") {
+            val poll = object : Runnable {
+                override fun run() {
+                    val active = runCatching { org.softether.android.VpnState.connectedNow() }.getOrDefault(false)
+                    val negotiating = runCatching { org.softether.android.SeNative.negotiating }.getOrDefault("")
+                    val error = runCatching { org.softether.android.SeNative.lastError }.getOrDefault("")
+                    when {
+                        active -> {
+                            connected = true
+                            connecting = false
+                            val ip = runCatching { org.softether.android.SeNative.negotiatedIp }.getOrDefault("")
+                            notice = if (ip.isNotBlank()) "اتصال SoftEther نشط. عنوان النفق: $ip" else "تم تأكيد جلسة SoftEther."
+                        }
+                        negotiating.isNotBlank() -> {
+                            connected = false
+                            connecting = true
+                            notice = negotiating
+                        }
+                        error.isNotBlank() -> {
+                            connected = false
+                            connecting = false
+                            notice = error
+                        }
+                        else -> {
+                            connected = false
+                            connecting = false
+                        }
+                    }
+                    mainHandler.postDelayed(this, 1000)
+                }
+            }
+            mainHandler.post(poll)
+            onDispose { mainHandler.removeCallbacks(poll) }
+        } else {
+            onDispose { }
         }
     }
 
@@ -193,7 +265,7 @@ private fun IzoneApp() {
                                 }
                                 Spacer(Modifier.height(12.dp))
                                 Text(if (connected) label("تم تشغيل النفق","TUNNEL STARTED","TUNNEL DÉMARRÉ") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                                Text(if (connected) label("تم تشغيل النفق؛ تحقق من مصافحة الخادم","Tunnel started; waiting for server handshake","Tunnel démarré ; attente de la réponse du serveur") else label("اضغط START لبدء اتصال WireGuard المحفوظ","Press START to launch the saved WireGuard profile","Appuyez sur START pour lancer le profil WireGuard"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Text(if (connected) label("تم تأكيد جلسة VPN","VPN session is established","Session VPN établie") else label("اضغط START لتشغيل ملف WireGuard أو SoftEther المحفوظ","Press START to launch the saved WireGuard or SoftEther profile","Appuyez sur START pour lancer le profil WireGuard ou SoftEther"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -226,7 +298,7 @@ private fun IzoneApp() {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xCC14263A))) {
                             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                 Text(label("استيراد ملف اتصال","Import a connection profile","Importer un profil de connexion"), color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("WireGuard (.conf) • OpenVPN (.ovpn)", color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Text("WireGuard (.conf) • SoftEther (CFG) • OpenVPN (.ovpn)", color = Color(0xFF9FB3C8), fontSize = 12.sp)
                                 Spacer(Modifier.height(12.dp))
                                 Button(onClick = { picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) {
                                     Text(label("اختيار ملف من الجهاز","CHOOSE FILE","CHOISIR UN FICHIER"))
@@ -244,7 +316,7 @@ private fun IzoneApp() {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(label("ملاحظة","Important","Important"), color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                        Text(label("يدعم هذا الإصدار تشغيل ملفات WireGuard بعد منح إذن VPN. نجاح تشغيل النفق لا يثبت وحده أن الخادم يرد أو أن الإنترنت يمر عبره؛ تظهر الأخطاء في رسالة الحالة.","This build can start WireGuard profiles after Android VPN permission. A started tunnel alone does not prove the server responds or internet traffic passes; errors are shown in the status message.","Cette version démarre les profils WireGuard après autorisation VPN. Le démarrage seul ne prouve pas que le serveur répond ni que le trafic Internet passe ; les erreurs apparaissent dans le statut."),
+                        Text(label("يدعم هذا الإصدار تشغيل ملفات WireGuard وSoftEther CFG. ملفات OpenVPN تُحفظ فقط ولا يمكن تشغيلها بعد. بدء النفق وحده لا يثبت مرور الإنترنت عبر الخادم؛ راقب حالة الاتصال.","This build can run WireGuard and SoftEther CFG profiles. OpenVPN files are stored only and cannot be started yet. Starting a tunnel alone does not prove internet traffic passes; check the connection status.","Cette version peut lancer des profils WireGuard et SoftEther CFG. Les profils OpenVPN sont seulement enregistrés. Le démarrage seul ne prouve pas que le trafic Internet passe ; vérifiez le statut."),
                             color = Color(0xFF9FB3C8), fontSize = 12.sp)
                     }
                     2 -> {
@@ -295,7 +367,7 @@ private fun IzoneApp() {
                     Text(notice, Modifier.fillMaxWidth().padding(12.dp), color = Color(0xFFB8C9D9), fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("IZONE VPN • v1.3 • Secure profile manager", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
+                Text("IZONE VPN • v1.4 • WireGuard + SoftEther", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
             }
             if (showCountries) AlertDialog(
                 onDismissRequest = { showCountries = false },
