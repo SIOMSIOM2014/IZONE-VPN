@@ -60,7 +60,12 @@ android {
             "org/softether/android/SeTileService.kt",
             "org/softether/android/Settings.kt",
             "org/softether/android/VpnWidgetProvider.kt",
-            "org/softether/android/VpnNotifier.kt"
+            "org/softether/android/VpnNotifier.kt",
+            "**/VpnWidgetProvider.kt",
+            "**/SeTileService.kt",
+            "**/Settings.kt",
+            "**/Dialogs.kt",
+            "**/AppViewModel.kt"
         )
         assets.srcDir("../third_party/SoftEtherVPN/SoftEtherVPN-Android/app/src/main/assets")
     }
