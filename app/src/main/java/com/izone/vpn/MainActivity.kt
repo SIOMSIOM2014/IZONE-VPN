@@ -192,7 +192,7 @@ private fun IzoneApp() {
                                     Text("◉", color = Color(0xFF22D3A6), fontSize = 58.sp)
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text(if (connected) label("النفق يعمل","TUNNEL ACTIVE","TUNNEL ACTIF") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
+                                Text(if (connected) label("تم تشغيل النفق","TUNNEL STARTED","TUNNEL DÉMARRÉ") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
                                 Text(if (connected) label("تم تشغيل النفق؛ تحقق من مصافحة الخادم","Tunnel started; waiting for server handshake","Tunnel démarré ; attente de la réponse du serveur") else label("اضغط START لبدء اتصال WireGuard المحفوظ","Press START to launch the saved WireGuard profile","Appuyez sur START pour lancer le profil WireGuard"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
                             }
                         }
@@ -295,7 +295,7 @@ private fun IzoneApp() {
                     Text(notice, Modifier.fillMaxWidth().padding(12.dp), color = Color(0xFFB8C9D9), fontSize = 11.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("IZONE VPN • v1.2 • Secure profile manager", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
+                Text("IZONE VPN • v1.3 • Secure profile manager", Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF53677D), fontSize = 10.sp)
             }
             if (showCountries) AlertDialog(
                 onDismissRequest = { showCountries = false },
