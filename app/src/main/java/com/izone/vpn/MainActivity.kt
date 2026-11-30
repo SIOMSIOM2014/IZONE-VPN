@@ -245,16 +245,19 @@ private fun IzoneApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF22D3A6), background = bg, surface = Color(0xFF112238))) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF12304A), bg, Color(0xFF050A12))))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("IZONE", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                    Text(" VPN", color = Color(0xFF22D3A6), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Row(Modifier.fillMaxWidth().background(Color(0xFF009688), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("☰", color = Color.White, fontSize = 25.sp, modifier = Modifier.clickable { page = 0 })
+                    Spacer(Modifier.width(14.dp))
+                    Text("IZONE VPN", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showLanguage = true }) { Text(language.uppercase(), color = Color(0xFF22D3A6)) }
+                    Text("⟳", color = Color.White, fontSize = 27.sp, modifier = Modifier.clickable { notice = "حدّث قائمة الخوادم من صفحة VPN Gate." })
+                    Spacer(Modifier.width(10.dp))
+                    TextButton(onClick = { showLanguage = true }) { Text(language.uppercase(), color = Color.White, fontWeight = FontWeight.Bold) }
                 }
                 Text(label("خصوصيتك، اتصالك، تحكمك","Your connection, your control","Votre connexion, votre contrôle"),
                     color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(label("إدارة ملفات VPN والبروكسي في مكان واحد","Manage VPN profiles and proxies in one place","Gérez VPN et proxys au même endroit"),
-                    color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                Text(label("اتصال VPN وإدارة ملفاتك في مكان واحد","VPN connection and profile manager","Connexion VPN et gestion des profils"),
+                    color = Color(0xFFB8C9D9), fontSize = 12.sp)
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(label("الرئيسية","Home","Accueil"), label("VPN","VPN","VPN"), label("Proxy","Proxy","Proxy"), label("VPN Gate","VPN Gate","VPN Gate")).forEachIndexed { index, title ->
@@ -270,8 +273,11 @@ private fun IzoneApp() {
                                     Text("◉", color = Color(0xFF22D3A6), fontSize = 58.sp)
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text(if (connected) label("تم تشغيل النفق","TUNNEL STARTED","TUNNEL DÉMARRÉ") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","NOT CONNECTED","NON CONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold)
-                                Text(if (connected) label("تم تأكيد جلسة VPN","VPN session is established","Session VPN établie") else label("اضغط START لتشغيل ملف WireGuard أو SoftEther المحفوظ","Press START to launch the saved WireGuard or SoftEther profile","Appuyez sur START pour lancer le profil WireGuard ou SoftEther"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Text(label("حالة الاتصال","CONNECTION STATUS","ÉTAT DE CONNEXION"), color = Color(0xFF9FB3C8), fontSize = 11.sp)
+                                Text(if (connected) label("متصل","CONNECTED","CONNECTÉ") else if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else label("غير متصل","DISCONNECTED","DÉCONNECTÉ"), color = if (connected) Color(0xFF22D3A6) else Color(0xFFFFC857), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                Text(if (connected) label("تم تأكيد جلسة VPN","VPN session is established","Session VPN établie") else label("اختر ملف اتصال صالحاً ثم اضغط START","Select a valid VPN profile, then press START","Choisissez un profil valide puis appuyez sur START"), color = Color(0xFF9FB3C8), fontSize = 12.sp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(if (profileName.isNotBlank()) "$profileType • $profileName" else label("لا يوجد ملف اتصال محدد","No VPN profile selected","Aucun profil VPN sélectionné"), color = Color.White, fontSize = 12.sp)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
