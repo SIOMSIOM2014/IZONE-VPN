@@ -31,9 +31,9 @@ object VpnGateRepository {
             if (status !in 200..299) throw IllegalStateException("VPN Gate returned HTTP $status")
             val bytes = connection.inputStream.use { it.readNBytes(8 * 1024 * 1024 + 1) }
             if (bytes.size > 8 * 1024 * 1024) throw IllegalStateException("VPN Gate response is larger than 8 MB")
-            val csv = bytes.toString(Charsets.UTF_8).removePrefix("\\uFEFF")
+            val csv = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
             val lines = csv.lineSequence().filter { it.isNotBlank() }.toList()
-            val headerIndex = lines.indexOfFirst { it.trimStart().removePrefix("\\uFEFF").startsWith("#HostName", ignoreCase = true) }
+            val headerIndex = lines.indexOfFirst { it.trimStart().removePrefix("\uFEFF").startsWith("#HostName", ignoreCase = true) }
             if (headerIndex < 0) throw IllegalStateException("VPN Gate CSV header was not found")
 
             val headers = parseCsvLine(lines[headerIndex]).map {
