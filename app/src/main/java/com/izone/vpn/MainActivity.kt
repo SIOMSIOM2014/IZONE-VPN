@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.DisposableEffect
 import java.util.concurrent.Executors
@@ -171,12 +172,18 @@ private fun IzoneApp() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             try {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                require(bytes.isNotEmpty()) { "الملف فارغ أو تعذر قراءته." }
+                require(bytes.size <= 2 * 1024 * 1024) { "حجم ملف الإعداد أكبر من الحد المسموح (2 MB)." }
+                val text = bytes.toString(Charsets.UTF_8)
                 val name = uri.lastPathSegment?.substringAfterLast('/') ?: "VPN profile"
                 val isWg = text.contains("[Interface]") && text.contains("[Peer]")
                 val isSoftEther = text.contains("declare root", ignoreCase = true) &&
                     text.contains("AccountDatabase/Account0", ignoreCase = true)
-                val isOvpn = text.contains("client", ignoreCase = true) || text.contains("remote ", ignoreCase = true)
+                val ovpnLines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+                val isOvpn = ovpnLines.any { it.equals("client", ignoreCase = true) } &&
+                    ovpnLines.any { it.startsWith("remote ", ignoreCase = true) } &&
+                    ovpnLines.any { it.startsWith("dev ", ignoreCase = true) }
                 if (text.isBlank() || (!isWg && !isSoftEther && !isOvpn)) {
                     notice = "الملف غير معروف. اختر WireGuard أو SoftEther CFG أو OpenVPN."
                 } else {
@@ -233,7 +240,6 @@ private fun IzoneApp() {
         }
     }
 
-    val isArabic = language == "ar"
     fun label(ar: String, en: String, fr: String) = when(language) { "ar" -> ar; "fr" -> fr; else -> en }
     val bg = Color(0xFF07111F)
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF22D3A6), background = bg, surface = Color(0xFF112238))) {
@@ -332,7 +338,7 @@ private fun IzoneApp() {
                                 OutlinedTextField(host, { host = it }, Modifier.fillMaxWidth(), label = { Text(label("عنوان الخادم","Host / IP","Hôte / IP")) }, singleLine = true)
                                 OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), label = { Text(label("المنفذ","Port","Port")) }, singleLine = true)
                                 OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(label("اسم المستخدم (اختياري)","Username (optional)","Nom d’utilisateur (facultatif)")) }, singleLine = true)
-                                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(label("كلمة المرور (اختياري)","Password (optional)","Mot de passe (facultatif)")) }, singleLine = true)
+                                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(label("كلمة المرور (اختياري)","Password (optional)","Mot de passe (facultatif)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = {
                                     val p = port.toIntOrNull()
