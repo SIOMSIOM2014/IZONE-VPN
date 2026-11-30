@@ -1,6 +1,7 @@
 package com.izone.vpn
 
 import android.util.Base64
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -29,8 +30,19 @@ object VpnGateRepository {
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw IllegalStateException("VPN Gate returned HTTP $status")
-            val bytes = connection.inputStream.use { it.readNBytes(8 * 1024 * 1024 + 1) }
-            if (bytes.size > 8 * 1024 * 1024) throw IllegalStateException("VPN Gate response is larger than 8 MB")
+            val bytes = connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 8 * 1024 * 1024) throw IllegalStateException("VPN Gate response is larger than 8 MB")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
             val csv = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
             val lines = csv.lineSequence().filter { it.isNotBlank() }.toList()
             val headerIndex = lines.indexOfFirst { it.trimStart().removePrefix("\uFEFF").startsWith("#HostName", ignoreCase = true) }
