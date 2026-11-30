@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,6 +68,7 @@ private fun IzoneApp() {
     var showLanguage by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
+    var connectStartedAt by remember { mutableLongStateOf(0L) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val tunnelController = remember(context) { WireGuardController(context.applicationContext) }
@@ -79,6 +81,7 @@ private fun IzoneApp() {
         if (profileType == "SoftEther" && !savedConfig.isNullOrBlank()) {
             if (connecting || connected) return
             connecting = true
+            connectStartedAt = SystemClock.elapsedRealtime()
             notice = "جارٍ تشغيل محرك SoftEther والتحقق من إعداد الخادم..."
             try {
                 val intent = Intent(context, org.softether.android.VpnEngine::class.java)
@@ -98,6 +101,7 @@ private fun IzoneApp() {
         }
         if (connecting || connected) return
         connecting = true
+        connectStartedAt = SystemClock.elapsedRealtime()
         notice = "جارٍ التحقق من إعداد WireGuard والاتصال بالخادم..."
         executor.execute {
             try {
@@ -227,7 +231,12 @@ private fun IzoneApp() {
                         }
                         else -> {
                             connected = false
-                            connecting = false
+                            if (connecting && SystemClock.elapsedRealtime() - connectStartedAt < 45_000L) {
+                                notice = "جارٍ بدء محرك SoftEther... يرجى الانتظار."
+                            } else if (connecting) {
+                                connecting = false
+                                notice = "لم يستجب محرك SoftEther خلال 45 ثانية. تحقق من ملف الخادم ثم حاول مجدداً."
+                            }
                         }
                     }
                     mainHandler.postDelayed(this, 1000)
@@ -293,7 +302,24 @@ private fun IzoneApp() {
                         }
                         Spacer(Modifier.height(12.dp))
                         Button(onClick = { if (connected) stopTunnel() else requestStart() }, Modifier.fillMaxWidth().height(56.dp), enabled = !connecting, colors = ButtonDefaults.buttonColors(containerColor = if (connected) Color(0xFFB45309) else Color(0xFF22D3A6))) {
-                            Text(if (connecting) label("يرجى الانتظار...","PLEASE WAIT...","VEUILLEZ PATIENTER...") else if (connected) label("إيقاف الاتصال","STOP VPN","ARRÊTER VPN") else "START VPN", color = Color(0xFF041A1A), fontWeight = FontWeight.Black)
+                            if (connecting) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF041A1A), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            Text(if (connecting) label("جارٍ الاتصال...","CONNECTING...","CONNEXION...") else if (connected) label("إيقاف الاتصال","STOP VPN","ARRÊTER VPN") else "START VPN", color = Color(0xFF041A1A), fontWeight = FontWeight.Black)
+                        }
+                        if (connecting) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF173B4B)), shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFF22D3A6), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(label("جارٍ إنشاء اتصال آمن...","Establishing secure connection...","Établissement de la connexion sécurisée..."), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF22D3A6))
+                                    Text(label("قد يستغرق الاتصال بعض الوقت. ستظهر رسالة نجاح أو سبب الفشل هنا.","This may take a little while. A success message or failure reason will appear here.","Cela peut prendre un moment. Le succès ou la raison de l’échec apparaîtra ici."), color = Color(0xFFB8C9D9), fontSize = 10.sp)
+                                }
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = { page = 1 }, Modifier.fillMaxWidth().height(48.dp)) {
